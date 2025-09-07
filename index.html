@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Habit Mark — MVP</title>
+  <style>
+    /* ---------------------------
+       Basic Reset & Typography
+       --------------------------- */
+    :root{
+      --bg: #F9FAFB;
+      --card: #FFFFFF;
+      --primary: #22C55E; /* success */
+      --high: #EF4444;
+      --medium: #F59E0B;
+      --low: #22C55E;
+      --text: #111827;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+      --card-shadow: 0 6px 18px rgba(17,24,39,0.06);
+      --glass: rgba(255,255,255,0.6);
+      --accent: linear-gradient(90deg,#22C55E,#06B6D4);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: Inter, Roboto, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial;
+      background:var(--bg);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+    }
+
+    /* ---------------------------
+       App Container
+       --------------------------- */
+    .app {
+      width:100%;
+      max-width:920px;
+      min-height:640px;
+      background:var(--bg);
+      border-radius:12px;
+      box-shadow:var(--card-shadow);
+      padding:20px;
+      display:flex;
+      gap:18px;
+      flex-direction:column;
+    }
+
+    /* Splash */
+    .splash {
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-direction:column;
+      gap:10px;
+      height:100%;
+    }
+    .splash h1{
+      margin:0;
+      font-size:28px;
+      font-weight:700;
+    }
+    .splash p{
+      margin:0;
+      color:var(--muted);
+      font-size:14px;
+    }
+
+    /* Main layout */
+    .header {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+    }
+
+    .title {
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+    }
+    .title h2{ margin:0; font-size:20px; }
+    .title p{ margin:0; color:var(--muted); font-size:13px; }
+
+    .controls { display:flex; gap:10px; align-items:center; }
+
+    /* Card */
+    .card {
+      background:var(--card);
+      border-radius:12px;
+      padding:16px;
+      box-shadow:var(--card-shadow);
+      border:1px solid var(--border);
+    }
+
+    /* Success Meter (circular) */
+    .meter {
+      display:flex;
+      align-items:center;
+      gap:14px;
+    }
+    .progress-wrap {
+      width:120px;
+      height:120px;
+      position:relative;
+    }
+    svg.progress-ring { transform:rotate(-90deg); width:120px; height:120px; }
+    .progress-center {
+      position:absolute;
+      inset:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-direction:column;
+    }
+    .progress-center .percent {
+      font-size:20px; font-weight:700;
+    }
+    .progress-center .label { font-size:12px; color:var(--muted); }
+
+    /* Add button */
+    .btn {
+      background:linear-gradient(90deg,#06b6d4,#22c55e);
+      color:white;
+      padding:10px 14px;
+      border-radius:10px;
+      border:0;
+      cursor:pointer;
+      font-weight:600;
+      box-shadow: 0 6px 16px rgba(6,182,212,0.12);
+    }
+    .btn:disabled { opacity:0.6; cursor:not-allowed }
+
+    /* Layout columns */
+    .grid {
+      display:grid;
+      grid-template-columns: 1fr 360px;
+      gap:18px;
+      align-items:start;
+    }
+
+    /* Task list */
+    .task-list { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+    .task-row {
+      display:flex;
+      align-items:center;
+      gap:12px;
+      border-radius:10px;
+      padding:12px;
+      border:1px solid var(--border);
+      background:linear-gradient(180deg, rgba(255,255,255,0.5), rgba(255,255,255,0.9));
+    }
+    .task-name { flex:1; font-weight:600; }
+    .priority-dot {
+      width:14px; height:14px; border-radius:50%;
+      display:inline-block; margin-right:6px;
+      box-shadow:0 4px 10px rgba(0,0,0,0.06);
+    }
+    /* Blinking */
+    @keyframes blinkish { 0%{opacity:1}50%{opacity:0.55}100%{opacity:1} }
+
+    .blink-high { background:var(--high); animation:blinkish 1s infinite; }
+    .blink-mid  { background:var(--medium); animation:blinkish 1s infinite; }
+    .blink-low  { background:var(--low); animation:blinkish 1s infinite; }
+
+    .task-actions { display:flex; gap:8px; }
+    .small-btn {
+      padding:8px 10px; border-radius:8px; border:1px solid var(--border); cursor:pointer; background:transparent;
+      font-weight:600;
+    }
+    .small-btn.done { background:#ECFDF5; border:1px solid rgba(34,197,94,0.1); color:var(--primary) }
+    .small-btn.neglect { background:#FFF7ED; border:1px solid rgba(239,68,68,0.08); color:var(--high) }
+    .small-btn[disabled]{ opacity:0.6; cursor:not-allowed }
+
+    /* Right column (history + quick) */
+    .right-col { display:flex; flex-direction:column; gap:12px; }
+
+    /* Add routine modal */
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; }
+    .modal { width:420px; background:var(--card); border-radius:12px; padding:18px; box-shadow:var(--card-shadow); border:1px solid var(--border); }
+    .field { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
+    input[type="text"], select {
+      padding:10px; border-radius:8px; border:1px solid var(--border); outline:none;
+      font-size:14px;
+    }
+
+    /* History table */
+    .history-list { display:flex; flex-direction:column; gap:8px; max-height:360px; overflow:auto; padding-right:6px; }
+    .history-row { display:flex; justify-content:space-between; gap:12px; padding:8px; border-radius:8px; border:1px dashed var(--border); background:linear-gradient(180deg, rgba(255,255,255,0.6), transparent); }
+    .muted { color:var(--muted); font-size:13px }
+
+    /* Footer small note */
+    .note { font-size:13px; color:var(--muted); margin-top:6px; }
+
+    /* Tabs */
+    .tabs { display:flex; gap:8px; align-items:center; margin-top:8px; }
+    .tab { padding:8px 12px; border-radius:10px; cursor:pointer; border:1px solid var(--border); background:white; font-weight:600; }
+    .tab.active { background:var(--primary); color:white; border:1px solid rgba(0,0,0,0.04) }
+
+    /* History table small */
+    table { width:100%; border-collapse:collapse; font-size:13px }
+    th,td { padding:8px; border-bottom:1px solid var(--border); text-align:left }
+    th { color:var(--muted); font-weight:600; font-size:12px }
+
+    /* responsive */
+    @media (max-width:900px){
+      .grid { grid-template-columns: 1fr; }
+      .right-col{ order:2 }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- Splash (initial) -->
+    <div id="splash" class="splash card">
+      <h1>Welcome to Habit Mark</h1>
+      <p>Made By Nitish Chandra</p>
+    </div>
+
+    <!-- Main UI (hidden until splash done) -->
+    <div id="mainUI" style="display:none; flex:1; flex-direction:column;">
+      <div class="header">
+        <div class="title">
+          <h2>Habit Mark</h2>
+          <p class="muted">Simple. Focused. Consistent.</p>
+        </div>
+        <div class="controls">
+          <button id="openAddBtn" class="btn">Add Your Daily Routine</button>
+          <button id="showHistoryBtn" class="btn" style="background:linear-gradient(90deg,#06b6d4,#8b5cf6);">History</button>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:10px;">
+        <div>
+          <div class="card meter">
+            <div style="flex:0 0 auto;">
+              <div class="progress-wrap">
+                <svg class="progress-ring" width="120" height="120">
+                  <circle class="ring-bg" stroke="#E6F4EA" stroke-width="10" fill="transparent" r="50" cx="60" cy="60"></circle>
+                  <circle id="progressCircle" class="ring" stroke="#22C55E" stroke-width="10" stroke-linecap="round" fill="transparent" r="50" cx="60" cy="60" stroke-dasharray="314" stroke-dashoffset="314"></circle>
+                </svg>
+                <div class="progress-center">
+                  <div class="percent" id="overallPercent">0%</div>
+                  <div class="label">Success Meter</div>
+                </div>
+              </div>
+            </div>
+            <div style="flex:1;">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                <div>
+                  <h3 style="margin:0;">Today</h3>
+                  <p class="muted" style="margin:6px 0 0 0;">Manage tasks and track progress</p>
+                </div>
+                <div class="note muted">Day resets at 12:00 AM</div>
+              </div>
+
+              <div id="tasksWrap" class="task-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right column -->
+        <div class="right-col">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-size:13px;color:var(--muted)">Quick Stats</div>
+                <div style="font-size:20px;font-weight:700" id="quickOverall">0% overall</div>
+              </div>
+              <div style="text-align:right">
+                <div class="muted" id="totalCounts">Decisions: 0</div>
+                <div class="muted" id="doneCounts">Done: 0</div>
+              </div>
+            </div>
+
+            <div style="margin-top:10px">
+              <div class="tabs">
+                <div id="tabToday" class="tab active">Today</div>
+                <div id="tabHistory" class="tab">History</div>
+              </div>
+
+              <div id="historySection" style="margin-top:10px; display:none;">
+                <div class="history-list" id="historyList"></div>
+                <div style="margin-top:8px;">
+                  <table>
+                    <thead>
+                      <tr><th>Date</th><th>Task</th><th>Decision</th></tr>
+                    </thead>
+                    <tbody id="recentTable"></tbody>
+                  </table>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin:0 0 8px 0">Tasks Summary</h4>
+            <div id="taskSummary"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Routine Modal (hidden) -->
+    <div id="modalBackdrop" style="display:none;">
+      <div class="modal">
+        <h3 style="margin:0 0 8px 0">Add a Routine</h3>
+        <div class="field">
+          <label class="muted">Enter Task Name</label>
+          <input id="taskName" type="text" placeholder="e.g., Gym, Study, Meditate" />
+        </div>
+        <div class="field">
+          <label class="muted">Priority</label>
+          <select id="taskPriority">
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button id="cancelAdd" class="small-btn">Cancel</button>
+          <button id="saveTask" class="btn">Save</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /***********************************************
+     * Habit Mark - Minimal MVP
+     * Single-file app using LocalStorage for persistence
+     *
+     * Data model (stored in localStorage):
+     * - tasks: [ {id, name, priority, createdAt} ]
+     * - history: { "YYYY-MM-DD": { decisions: [ {taskId, status, time} ] } }
+     *
+     ***********************************************/
+
+    // ---------- Utilities ----------
+    const q = (sel) => document.querySelector(sel);
+    const qAll = (sel) => Array.from(document.querySelectorAll(sel));
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    const todayStr = () => new Date().toISOString().slice(0,10);
+
+    // ---------- Storage helpers ----------
+    function readStore(key, fallback){
+      try {
+        const v = localStorage.getItem(key);
+        return v ? JSON.parse(v) : fallback;
+      } catch(e){ return fallback; }
+    }
+    function writeStore(key, value){
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+
+    // initialize storage if missing
+    let tasks = readStore('tasks', []); // array
+    let history = readStore('history', {}); // object keyed by date
+    let totals = readStore('totals', {doneCount:0, neglectCount:0});
+
+    // ensure today's history exists
+    function ensureToday(){
+      const d = todayStr();
+      if(!history[d]) {
+        history[d] = { decisions: [] };
+        writeStore('history', history);
+      }
+    }
+    ensureToday();
+
+    // ---------- UI elements ----------
+    const splash = q('#splash');
+    const mainUI = q('#mainUI');
+    const openAddBtn = q('#openAddBtn');
+    const modalBackdrop = q('#modalBackdrop');
+    const saveTaskBtn = q('#saveTask');
+    const cancelAddBtn = q('#cancelAdd');
+    const taskNameInput = q('#taskName');
+    const taskPrioritySelect = q('#taskPriority');
+    const tasksWrap = q('#tasksWrap');
+    const overallPercent = q('#overallPercent');
+    const progressCircle = q('#progressCircle');
+    const quickOverall = q('#quickOverall');
+    const totalCounts = q('#totalCounts');
+    const doneCounts = q('#doneCounts');
+    const historyList = q('#historyList');
+    const recentTable = q('#recentTable');
+    const taskSummary = q('#taskSummary');
+    const showHistoryBtn = q('#showHistoryBtn');
+    const tabToday = q('#tabToday');
+    const tabHistory = q('#tabHistory');
+    const historySection = q('#historySection');
+
+    // ---------- Splash timer ----------
+    setTimeout(() => {
+      splash.style.display = 'none';
+      mainUI.style.display = 'flex';
+      renderAll();
+      scheduleMidnightCheck();
+    }, 3000);
+
+    // ---------- Event bindings ----------
+    openAddBtn.addEventListener('click', () => {
+      modalBackdrop.style.display = 'flex';
+      taskNameInput.value = '';
+      taskPrioritySelect.value = 'medium';
+      taskNameInput.focus();
+    });
+    cancelAddBtn.addEventListener('click', () => modalBackdrop.style.display = 'none');
+    saveTaskBtn.addEventListener('click', addTaskFromModal);
+
+    tabToday.addEventListener('click', () => {
+      tabToday.classList.add('active'); tabHistory.classList.remove('active');
+      historySection.style.display = 'none';
+    });
+    tabHistory.addEventListener('click', () => {
+      tabHistory.classList.add('active'); tabToday.classList.remove('active');
+      historySection.style.display = 'block';
+      renderHistoryPanel();
+    });
+
+    showHistoryBtn.addEventListener('click', () => {
+      tabHistory.click();
+    });
+
+    // ---------- Core logic ----------
+    function addTaskFromModal(){
+      const name = taskNameInput.value.trim();
+      const priority = taskPrioritySelect.value;
+      if(!name) { alert('Please enter a task name'); return; }
+      const newTask = { id: uid(), name, priority, createdAt: new Date().toISOString() };
+      tasks.push(newTask);
+      writeStore('tasks', tasks);
+      modalBackdrop.style.display = 'none';
+      renderAll();
+    }
+
+    function renderAll(){
+      ensureToday();
+      renderTasks();
+      updateTotalsAndMeter();
+      renderTaskSummary();
+    }
+
+    // Render today's tasks list
+    function renderTasks(){
+      tasksWrap.innerHTML = '';
+      const d = todayStr();
+      const todaysDecisions = (history[d] && history[d].decisions) ? history[d].decisions : [];
+      tasks.forEach(task => {
+        const row = document.createElement('div');
+        row.className = 'task-row';
+
+        // priority dot
+        const dot = document.createElement('span');
+        dot.className = 'priority-dot';
+        if(task.priority === 'high') dot.classList.add('blink-high');
+        else if(task.priority === 'medium') dot.classList.add('blink-mid');
+        else dot.classList.add('blink-low');
+
+        // name
+        const name = document.createElement('div');
+        name.className = 'task-name';
+        name.innerText = task.name;
+
+        // actions
+        const actions = document.createElement('div');
+        actions.className = 'task-actions';
+
+        const doneBtn = document.createElement('button');
+        doneBtn.className = 'small-btn done';
+        doneBtn.innerText = '✅ Done';
+
+        const neglectBtn = document.createElement('button');
+        neglectBtn.className = 'small-btn neglect';
+        neglectBtn.innerText = '❌ Neglect';
+
+        // check if this task already has a decision today
+        const todayDecision = todaysDecisions.find(d => d.taskId === task.id);
+        if(todayDecision){
+          // lock state
+          doneBtn.disabled = true;
+          neglectBtn.disabled = true;
+          // show a subtle label
+          const lbl = document.createElement('div');
+          lbl.className = 'muted';
+          lbl.style.fontSize='13px';
+          lbl.innerText = (todayDecision.status === 'done') ? 'Done today' : 'Neglected today';
+          actions.appendChild(lbl);
+        } else {
+          // attach handlers
+          doneBtn.addEventListener('click', () => {
+            recordDecision(task.id, 'done');
+            doneBtn.disabled = true; neglectBtn.disabled = true;
+            // stop blinking for this row's dot
+            dot.style.animation = 'none';
+            dot.style.opacity = '1';
+            renderTaskSummary();
+          });
+          neglectBtn.addEventListener('click', () => {
+            recordDecision(task.id, 'neglect');
+            doneBtn.disabled = true; neglectBtn.disabled = true;
+            dot.style.animation = 'none';
+            dot.style.opacity = '0.5';
+            renderTaskSummary();
+          });
+        }
+
+        actions.appendChild(doneBtn);
+        actions.appendChild(neglectBtn);
+
+        row.appendChild(dot);
+        row.appendChild(name);
+        row.appendChild(actions);
+
+        tasksWrap.appendChild(row);
+      });
+
+      if(tasks.length === 0){
+        tasksWrap.innerHTML = `<div class="muted">No routines yet. Press "Add Your Daily Routine" to add one.</div>`;
+      }
+    }
+
+    // record decision into today's history and update totals
+    function recordDecision(taskId, status){
+      const d = todayStr();
+      if(!history[d]) history[d] = { decisions: [] };
+      // prevent duplicate
+      if(history[d].decisions.find(x => x.taskId === taskId)) return;
+      history[d].decisions.push({ taskId, status, time: new Date().toISOString() });
+      // update totals
+      if(status === 'done') totals.doneCount = (totals.doneCount || 0) + 1;
+      else totals.neglectCount = (totals.neglectCount || 0) + 1;
+      writeStore('history', history);
+      writeStore('totals', totals);
+      updateTotalsAndMeter();
+      renderHistoryPanel(); // refresh history view
+    }
+
+    // compute overall success and update UI progress ring
+    function updateTotalsAndMeter(){
+      // recompute totals from history (in case user cleared totals)
+      let done = 0, neglect = 0;
+      Object.values(history || {}).forEach(day => {
+        (day.decisions || []).forEach(dec => {
+          if(dec.status === 'done') done++;
+          else neglect++;
+        });
+      });
+      totals.doneCount = done; totals.neglectCount = neglect;
+      writeStore('totals', totals);
+
+      const totalDecisions = (totals.doneCount || 0) + (totals.neglectCount || 0);
+      const overall = totalDecisions === 0 ? 0 : Math.round((totals.doneCount / totalDecisions) * 100);
+      overallPercent.innerText = overall + '%';
+      quickOverall.innerText = overall + '% overall';
+      totalCounts.innerText = `Decisions: ${totalDecisions}`;
+      doneCounts.innerText = `Done: ${totals.doneCount || 0}`;
+
+      // progress ring animation - circumference r = 2πr (r=50)
+      const radius = 50;
+      const circumference = 2 * Math.PI * radius;
+      const offset = circumference - (overall / 100) * circumference;
+      // animate stroke-dashoffset smoothly
+      progressCircle.style.transition = 'stroke-dashoffset 400ms ease-in-out';
+      progressCircle.setAttribute('stroke-dasharray', circumference);
+      progressCircle.setAttribute('stroke-dashoffset', offset);
+      // set color dynamic (optional)
+      if(overall >= 80) progressCircle.setAttribute('stroke', '#16A34A');
+      else progressCircle.setAttribute('stroke', '#22C55E');
+    }
+
+    // ---------- History / Summary rendering ----------
+    function renderHistoryPanel(){
+      // show per-task lifetime success
+      historyList.innerHTML = '';
+      const summary = {};
+      Object.values(history).forEach(day => {
+        (day.decisions || []).forEach(d => {
+          summary[d.taskId] = summary[d.taskId] || { done:0, total:0 };
+          if(d.status === 'done') summary[d.taskId].done++;
+          summary[d.taskId].total++;
+        })
+      });
+
+      // create rows for each task
+      tasks.forEach(task => {
+        const s = summary[task.id] || { done:0, total:0 };
+        const rate = s.total === 0 ? 0 : Math.round((s.done / s.total) * 100);
+        const row = document.createElement('div');
+        row.className = 'history-row';
+        row.innerHTML = `<div style="font-weight:700">${task.name}</div><div class="muted">${rate}% success</div>`;
+        historyList.appendChild(row);
+      });
+
+      // recent 7-day log
+      recentTable.innerHTML = '';
+      // get sorted dates descending
+      const allDates = Object.keys(history).sort((a,b) => b.localeCompare(a)).slice(0,7);
+      allDates.forEach(date => {
+        const day = history[date];
+        (day.decisions || []).forEach(dec => {
+          const t = tasks.find(x => x.id === dec.taskId);
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${date}</td><td>${t ? t.name : '(deleted task)'}</td><td>${dec.status}</td>`;
+          recentTable.appendChild(tr);
+        })
+      });
+
+    }
+
+    function renderTaskSummary(){
+      // small summary on right
+      taskSummary.innerHTML = '';
+      // compute per task rate
+      const summary = {};
+      Object.values(history).forEach(day => {
+        (day.decisions || []).forEach(d => {
+          summary[d.taskId] = summary[d.taskId] || { done:0, total:0 };
+          if(d.status === 'done') summary[d.taskId].done++;
+          summary[d.taskId].total++;
+        })
+      });
+      tasks.forEach(task => {
+        const s = summary[task.id] || {done:0,total:0};
+        const rate = s.total === 0 ? 0 : Math.round((s.done / s.total) * 100);
+        const div = document.createElement('div');
+        div.style.display='flex'; div.style.justifyContent='space-between'; div.style.alignItems='center'; div.style.marginBottom='8px';
+        div.innerHTML = `<div style="font-weight:700">${task.name}</div><div class="muted">${rate}%</div>`;
+        taskSummary.appendChild(div);
+      });
+    }
+
+    // ---------- Midnight logic ----------
+    let midnightTimer = null;
+    function scheduleMidnightCheck(){
+      // clear previous
+      if(midnightTimer) clearTimeout(midnightTimer);
+      const now = new Date();
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1);
+      const msToMidnight = nextMidnight - now + 200; // small buffer
+      midnightTimer = setTimeout(() => {
+        // create new day entry (do not auto-decide), just ensure history key exists
+        ensureToday();
+        // re-render tasks (they will be pending again)
+        renderAll();
+        // reschedule for next day
+        scheduleMidnightCheck();
+      }, msToMidnight);
+    }
+
+    // ---------- Initial render call (if splash skipped) ----------
+    // If user reloads after splash time already passed we still want to render
+    window.addEventListener('load', () => {
+      // In case user reloads and splash hidden via timeout not yet fired, ensure main UI visible after 3s
+      // But we already show by setTimeout earlier.
+    });
+
+    // ---------- For debugging convenience: expose few things on window ----------
+    window.HabitMark = {
+      getState: () => ({tasks, history, totals}),
+      resetAll: () => { if(confirm('Reset all Habit Mark data?')) { localStorage.clear(); location.reload(); } }
+    };
+  </script>
+</body>
+</html>
